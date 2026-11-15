@@ -32,9 +32,12 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
-# Private repo: keep local secrets in git so a fresh clone can build/sign.
-# .env.local stays ignored for machine-only overrides.
+# Local plaintext secrets stay ignored (GitHub push protection blocks them).
+# Restorable copies live in secrets/local-env-backup.tar.gz
+.env
+.env.bak
 .env.local
+client_secret_*.json
 
 # Symbolication related
 app.*.symbols

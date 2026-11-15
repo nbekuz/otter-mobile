@@ -17,6 +17,7 @@ Release APKs for RuStore / Google use the repo keystore so SHA-1 stays:
 ```bash
 git clone https://github.com/nbekuz/otter-mobile.git
 cd otter-mobile
+tar -xzf secrets/local-env-backup.tar.gz
 flutter pub get
 flutter build apk --release
 ```
