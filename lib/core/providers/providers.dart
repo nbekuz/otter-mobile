@@ -44,6 +44,8 @@ import '../offline/offline_support.dart';
 import '../offline/task_list_cache.dart';
 import '../offline/task_outbox.dart';
 import '../push/push_notifications.dart';
+import '../../features/widget/home_widget_sync.dart';
+import '../../features/widget/widget_tasks.dart';
 import '../utils/open_url.dart';
 import '../utils/premium_tariffs.dart';
 import '../utils/recurrence.dart';
@@ -1815,6 +1817,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
         searchResults: state.searchResults,
       );
       unawaited(_persistGroups());
+      unawaited(_publishHomeWidget());
       notifyNetworkReachability(false);
       if (!_replaying) unawaited(_replayIfPending());
     } catch (e) {
@@ -1832,6 +1835,15 @@ class TasksNotifier extends StateNotifier<TasksState> {
         searchQuery: state.searchQuery,
         searchResults: state.searchResults,
       );
+      unawaited(_publishHomeWidget());
+    }
+  }
+
+  Future<void> _publishHomeWidget() async {
+    try {
+      await HomeWidgetSync.publish(allTasks: flattenTasks(state));
+    } catch (_) {
+      /* widget update is best-effort */
     }
   }
 

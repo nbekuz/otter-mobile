@@ -24,6 +24,7 @@ import '../../features/notifications/notifications_screen.dart';
 import '../../features/notifications/notification_detail_screen.dart';
 import '../../features/legal/legal_screen.dart';
 import '../../features/legal/static_legal_screen.dart';
+import '../../features/widget/widget_screen.dart';
 
 /// Root navigator for modals that must survive tab / route transitions.
 final appRootNavigatorKey = GlobalKey<NavigatorState>();
@@ -175,6 +176,10 @@ GoRouter createAppRouter(Ref ref, Listenable refreshListenable) {
               GoRoute(
                 path: 'calendar',
                 builder: (_, _) => const CalendarScreen(),
+              ),
+              GoRoute(
+                path: 'widget',
+                builder: (_, _) => const WidgetScreen(),
               ),
               GoRoute(path: 'matrix', builder: (_, _) => const MatrixScreen()),
               GoRoute(

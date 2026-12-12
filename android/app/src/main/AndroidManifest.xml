@@ -48,12 +48,18 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="com.nbekdev.otter.rustore"/>
             </intent-filter>
-            <!-- Legacy billing return scheme (older APKs). -->
+            <!-- Legacy billing return scheme (older APKs) + home widget deep links. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="otter"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="otter" android:host="widget"/>
             </intent-filter>
         </activity>
         <activity
@@ -77,6 +83,18 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_color"
             android:resource="@color/ic_launcher_background" />
+
+        <receiver
+            android:name=".OtterCalendarWidgetProvider"
+            android:exported="true"
+            android:label="@string/otter_widget_description">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/otter_calendar_widget_info" />
+        </receiver>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

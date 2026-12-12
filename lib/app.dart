@@ -8,8 +8,10 @@ import 'core/locale/app_languages.dart';
 import 'core/offline/offline_sync.dart';
 import 'core/platform/windows_title_bar.dart';
 import 'core/providers/providers.dart';
+import 'core/push/task_reminder_presenter.dart';
 import 'core/routing/app_router.dart';
 import 'core/theme/otter_theme.dart';
+import 'features/widget/widget_deep_link.dart';
 
 class OtterApp extends ConsumerStatefulWidget {
   const OtterApp({super.key});
@@ -24,6 +26,7 @@ class _OtterAppState extends ConsumerState<OtterApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    Future.microtask(() => initHomeWidgetDeepLinks(ref));
   }
 
   @override
@@ -86,6 +89,18 @@ class _OtterAppState extends ConsumerState<OtterApp>
       push.setOpenNotificationHandler((id) {
         next.go('/app/notifications/$id');
       });
+      push.setInAppReminderHandler(({
+        required taskId,
+        required title,
+        body,
+      }) {
+        presentTaskReminderCard(
+          ref,
+          taskId: taskId,
+          title: title,
+          body: body,
+        );
+      });
     });
     final push = ref.read(pushNotificationsProvider);
     push.setOpenTaskHandler((taskId) {
@@ -95,6 +110,18 @@ class _OtterAppState extends ConsumerState<OtterApp>
     });
     push.setOpenNotificationHandler((id) {
       router.go('/app/notifications/$id');
+    });
+    push.setInAppReminderHandler(({
+      required taskId,
+      required title,
+      body,
+    }) {
+      presentTaskReminderCard(
+        ref,
+        taskId: taskId,
+        title: title,
+        body: body,
+      );
     });
 
     return MaterialApp.router(

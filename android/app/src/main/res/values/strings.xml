@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Оттер</string>
+    <string name="otter_widget_description">Календарь и задачи Оттер</string>
+    <string name="otter_widget_no_tasks">Нет задач</string>
 </resources>

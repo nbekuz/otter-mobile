@@ -16,11 +16,17 @@ const _deviceIdKey = 'otter.device_id';
 const _deviceDbIdKey = 'otter.fcm.device_db_id';
 const _taskRemindersChannelId = 'task_reminders';
 const _completeActionId = 'complete';
-const _snoozeActionId = 'snooze';
+const _postponeActionId = 'postpone';
+const _dismissActionId = 'dismiss';
 
 typedef PushTaskReload = Future<void> Function();
 typedef PushOpenTask = void Function(String taskId);
 typedef PushReminderSound = Future<void> Function();
+typedef PushInAppReminder = void Function({
+  required String taskId,
+  required String title,
+  String? body,
+});
 
 /// Must be registered from [main] before [runApp].
 @pragma('vm:entry-point')
@@ -76,25 +82,32 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
         channelId: _taskRemindersChannelId,
         channelName: 'Напоминания о задачах',
         channelDescription: 'Уведомления о сроках задач Оттер',
-        actions: taskId.isEmpty
-            ? null
-            : const [
-                AndroidNotificationAction(
-                  _completeActionId,
-                  'Выполнить',
-                  showsUserInterface: true,
-                ),
-                AndroidNotificationAction(
-                  _snoozeActionId,
-                  'Отложить',
-                  showsUserInterface: false,
-                ),
-              ],
+        actions: taskId.isEmpty ? null : _androidReminderActions,
       ),
     ),
     payload: payload,
   );
 }
+
+const _androidReminderActions = <AndroidNotificationAction>[
+  AndroidNotificationAction(
+    _postponeActionId,
+    'Перенести',
+    // Bring app to foreground so the in-app «Отсрочка» panel can open.
+    showsUserInterface: true,
+  ),
+  AndroidNotificationAction(
+    _completeActionId,
+    'Выполнено',
+    showsUserInterface: true,
+  ),
+  AndroidNotificationAction(
+    _dismissActionId,
+    'Отмена',
+    cancelNotification: true,
+    showsUserInterface: false,
+  ),
+];
 
 /// Local notification payload: `n:<inboxId>` or bare `task_id`.
 String _pushPayloadFromData(Map<String, dynamic> data) {
@@ -116,13 +129,15 @@ class PushNotifications {
     PushReminderSound? onReminderSound,
     PushTaskReload? onInboxChanged,
     void Function(int notificationId)? onOpenNotification,
+    PushInAppReminder? onInAppReminder,
   })  : _devices = devices,
         _reminders = reminders,
         _onTasksChanged = onTasksChanged,
         _onOpenTask = onOpenTask,
         _onReminderSound = onReminderSound,
         _onInboxChanged = onInboxChanged,
-        _onOpenNotification = onOpenNotification;
+        _onOpenNotification = onOpenNotification,
+        _onInAppReminder = onInAppReminder;
 
   final DevicesService _devices;
   final RemindersService _reminders;
@@ -131,16 +146,42 @@ class PushNotifications {
   final PushReminderSound? _onReminderSound;
   final PushTaskReload? _onInboxChanged;
   void Function(int notificationId)? _onOpenNotification;
+  PushInAppReminder? _onInAppReminder;
   final FlutterLocalNotificationsPlugin _local =
       FlutterLocalNotificationsPlugin();
   bool _initialized = false;
   String? _pendingOpenTaskId;
   int? _pendingOpenNotificationId;
+  final Set<String> _polledDueShown = {};
 
-  bool get _supported {
+  /// FCM + system tray (Android / iOS).
+  bool get _pushSupported {
     if (kIsWeb) return false;
     return defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.iOS;
+  }
+
+  /// In-app reminder card + due polling (Android / iOS / Windows).
+  bool get _inAppReminderSupported {
+    if (kIsWeb) return false;
+    return defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.windows;
+  }
+
+  bool get _supported => _pushSupported;
+
+  void setInAppReminderHandler(PushInAppReminder? handler) {
+    _onInAppReminder = handler;
+  }
+
+  void _presentInAppReminder({
+    required String taskId,
+    required String title,
+    String? body,
+  }) {
+    if (taskId.isEmpty) return;
+    _onInAppReminder?.call(taskId: taskId, title: title, body: body);
   }
 
   String get _platformApiValue =>
@@ -332,6 +373,9 @@ class PushNotifications {
         message.notification?.body ?? message.data['body']?.toString() ?? '';
     final taskId = message.data['task_id']?.toString() ?? '';
     final payload = _pushPayloadFromData(message.data);
+    final taskTitle =
+        message.data['task_title']?.toString() ??
+        (body.isNotEmpty ? body : title);
 
     // Settings «Уведомления»: banner still shows; sound is gated in
     // onReminderSound (provider checks appSettings.notifications).
@@ -339,6 +383,10 @@ class PushNotifications {
     _onReminderSound?.call();
     // ignore: discarded_futures
     _onInboxChanged?.call();
+
+    if (taskId.isNotEmpty) {
+      _presentInAppReminder(taskId: taskId, title: taskTitle, body: body);
+    }
 
     await _local.show(
       message.hashCode,
@@ -350,20 +398,7 @@ class PushNotifications {
           channelName: 'Напоминания о задачах',
           channelDescription: 'Уведомления о сроках задач Оттер',
           playSound: false,
-          actions: taskId.isEmpty
-              ? null
-              : const [
-                  AndroidNotificationAction(
-                    _completeActionId,
-                    'Выполнить',
-                    showsUserInterface: true,
-                  ),
-                  AndroidNotificationAction(
-                    _snoozeActionId,
-                    'Отложить',
-                    showsUserInterface: false,
-                  ),
-                ],
+          actions: taskId.isEmpty ? null : _androidReminderActions,
         ),
         iOS: const DarwinNotificationDetails(
           categoryIdentifier: 'OTTER_TASK_REMINDER',
@@ -410,10 +445,17 @@ class PushNotifications {
         _reminders.complete(parsed).then((_) async {
           await _onTasksChanged?.call();
         }).catchError((_) {});
-      case _snoozeActionId:
+      case _postponeActionId:
+        if (taskId.isEmpty) return;
+        // Open in-app reminder card → user picks 15м / 30м / 1ч / 3ч / Завтра.
+        _presentInAppReminder(
+          taskId: taskId,
+          title: 'Напоминание о задаче',
+        );
+      case _dismissActionId:
         if (parsed == null) return;
         // ignore: discarded_futures
-        _reminders.snooze(parsed, minutes: 10).catchError((_) {});
+        _reminders.ack(parsed).catchError((_) {});
       default:
         if (parsed != null) {
           // ignore: discarded_futures
@@ -424,10 +466,13 @@ class PushNotifications {
   }
 
   /// Polling fallback when FCM is unavailable or delayed.
+  /// On Windows (no FCM tray), shows the in-app reminder card only.
   Future<void> pollDueReminders() async {
-    if (!_supported) return;
+    if (!_inAppReminderSupported) return;
     try {
-      await init();
+      if (_pushSupported) {
+        await init();
+      }
       final due = await _reminders.due();
       for (final item in due) {
         final taskId = item['task_id'] ?? item['task'] ?? item['id'];
@@ -435,37 +480,35 @@ class PushNotifications {
             ? taskId
             : int.tryParse(taskId?.toString() ?? '');
         if (id == null) continue;
+        final key = id.toString();
+        if (_polledDueShown.contains(key)) continue;
+        _polledDueShown.add(key);
+
         final title = item['title']?.toString() ?? 'Напоминание о задаче';
         final body = item['body']?.toString() ?? title;
-        await _local.show(
-          id,
-          'Оттер — напоминание',
-          body,
-          NotificationDetails(
-            android: otterAndroidNotificationDetails(
-              channelId: _taskRemindersChannelId,
-              channelName: 'Напоминания о задачах',
-              channelDescription: 'Уведомления о сроках задач Оттер',
-              actions: const [
-                AndroidNotificationAction(
-                  _completeActionId,
-                  'Выполнить',
-                  showsUserInterface: true,
-                ),
-                AndroidNotificationAction(
-                  _snoozeActionId,
-                  'Отложить',
-                  showsUserInterface: false,
-                ),
-              ],
+
+        _presentInAppReminder(taskId: key, title: title, body: body);
+
+        if (_pushSupported) {
+          await _local.show(
+            id,
+            'Оттер — напоминание',
+            body,
+            NotificationDetails(
+              android: otterAndroidNotificationDetails(
+                channelId: _taskRemindersChannelId,
+                channelName: 'Напоминания о задачах',
+                channelDescription: 'Уведомления о сроках задач Оттер',
+                actions: _androidReminderActions,
+              ),
+              iOS: const DarwinNotificationDetails(
+                categoryIdentifier: 'OTTER_TASK_REMINDER',
+              ),
             ),
-            iOS: const DarwinNotificationDetails(
-              categoryIdentifier: 'OTTER_TASK_REMINDER',
-            ),
-          ),
-          payload: id.toString(),
-        );
-        await _reminders.ack(id);
+            payload: key,
+          );
+        }
+        // Do not ack here — user may still act via in-app card.
       }
     } catch (e, st) {
       debugPrint('[PushNotifications] pollDue failed: $e\n$st');

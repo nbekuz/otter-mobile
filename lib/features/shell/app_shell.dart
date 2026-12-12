@@ -127,6 +127,7 @@ class AppShell extends ConsumerWidget {
   bool _hideFab(String path) =>
       path.contains('new-task') ||
       path.contains('/profile') ||
+      path.contains('/widget') ||
       path.endsWith('/settings') ||
       path.contains('/settings?');
 
@@ -134,6 +135,7 @@ class AppShell extends ConsumerWidget {
       path.contains('new-task') ||
       path.contains('/profile') ||
       path.contains('/notifications/') ||
+      path.contains('/widget') ||
       path.contains('/faq');
 }
 
