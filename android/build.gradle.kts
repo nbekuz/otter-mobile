@@ -2,6 +2,13 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // Old vkpartner artifactory is offline; RuStore moved here.
+        maven {
+            url = uri("https://nexus-external.rustore.ru/repository/maven-rustore-exposed")
+        }
+        maven {
+            url = uri("https://nexus-external.vkteam.ru/repository/maven-rustore-exposed")
+        }
     }
 }
 
