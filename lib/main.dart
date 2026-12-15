@@ -30,21 +30,32 @@ Future<void> main() async {
   await syncWindowsTitleBarTheme(initialTheme == 'dark');
 
   try {
-    await FirebaseBootstrap.init();
+    // Never block the first frame forever on slow/VPN networks.
+    await FirebaseBootstrap.init().timeout(const Duration(seconds: 8));
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
   } catch (e, st) {
     // Keep booting so email/password login still works. Google Sign-In uses
     // [FirebaseBootstrap.windowsConfigError] when env is incomplete.
     debugPrint('[FirebaseBootstrap] init failed: $e\n$st');
   }
+
+  // RuStore SDK can hang before runApp on devices without RuStore / with VPN.
+  // Warm it up after the first frame; purchase path still lazy-inits via
+  // [RuStoreBillingService._ensureReady].
   if (defaultTargetPlatform == TargetPlatform.android &&
       kAndroidBillingProvider == PremiumBillingProvider.rustore) {
-    try {
-      await RuStoreBillingService().initialize();
-    } catch (e, st) {
-      BillingLogger.error('Startup billing init failed', e, st);
-    }
+    // ignore: discarded_futures
+    Future<void>(() async {
+      try {
+        await RuStoreBillingService()
+            .initialize()
+            .timeout(const Duration(seconds: 12));
+      } catch (e, st) {
+        BillingLogger.error('Startup billing init failed', e, st);
+      }
+    });
   }
+
   runApp(
     ProviderScope(
       overrides: [
