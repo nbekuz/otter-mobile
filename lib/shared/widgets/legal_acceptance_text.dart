@@ -49,25 +49,28 @@ class _LegalAcceptanceTextState extends State<LegalAcceptanceText> {
       decorationColor: OtterColors.sberGreen,
     );
 
-    return RichText(
-      textAlign: widget.textAlign,
-      text: TextSpan(
-        style: baseStyle,
-        children: [
-          const TextSpan(text: 'Продолжая, вы принимаете '),
-          TextSpan(
-            text: 'условия использования',
-            style: linkStyle,
-            recognizer: _termsRecognizer,
-          ),
-          const TextSpan(text: ' и '),
-          TextSpan(
-            text: 'политику конфиденциальности',
-            style: linkStyle,
-            recognizer: _privacyRecognizer,
-          ),
-          const TextSpan(text: '.'),
-        ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text.rich(
+        TextSpan(
+          style: baseStyle,
+          children: [
+            const TextSpan(text: 'Продолжая, вы принимаете '),
+            TextSpan(
+              text: 'условия использования',
+              style: linkStyle,
+              recognizer: _termsRecognizer,
+            ),
+            const TextSpan(text: ' и '),
+            TextSpan(
+              text: 'политику конфиденциальности',
+              style: linkStyle,
+              recognizer: _privacyRecognizer,
+            ),
+            const TextSpan(text: '.'),
+          ],
+        ),
+        textAlign: widget.textAlign,
       ),
     );
   }

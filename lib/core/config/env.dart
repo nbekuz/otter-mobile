@@ -4,23 +4,35 @@ abstract final class Env {
   static bool loadedFromFile = false;
 
   static Future<void> load() async {
-    try {
-      await dotenv.load(fileName: '.env');
-      loadedFromFile = true;
-    } catch (e) {
-      // .env optional in tests; Windows Google Sign-In needs a local .env.
-      loadedFromFile = false;
-      // ignore: avoid_print
-      print(
-        '[Env] Failed to load .env ($e). '
-        'Copy .env.example → .env and fill FIREBASE_GOOGLE_DESKTOP_CLIENT_SECRET.',
-      );
+    loadedFromFile = false;
+    // Android drops dotfiles from the APK (aapt ignore pattern `.*`), so the
+    // packaged copy lives at assets/app.env. `.env` still works in debug/tests.
+    for (final fileName in const ['.env', 'assets/app.env']) {
+      try {
+        await dotenv.load(fileName: fileName, isOptional: true);
+        if (dotenv.isInitialized && dotenv.env.isNotEmpty) {
+          loadedFromFile = true;
+          return;
+        }
+      } catch (e) {
+        // ignore: avoid_print
+        print('[Env] Failed to load $fileName ($e).');
+      }
     }
+    if (!dotenv.isInitialized) {
+      await dotenv.load(fileName: '.env', isOptional: true);
+    }
+    // ignore: avoid_print
+    print(
+      '[Env] Config file missing. Using built-in defaults. '
+      'Copy .env.example → .env and fill FIREBASE_GOOGLE_DESKTOP_CLIENT_SECRET.',
+    );
   }
 
   /// Prefer non-empty `.env` value; otherwise [fallback].
   /// Empty `KEY=` in `.env.example` must not block defaults (`??` alone won't).
   static String _envOr(String key, String fallback) {
+    if (!dotenv.isInitialized) return fallback;
     final value = dotenv.env[key]?.trim();
     if (value == null || value.isEmpty) return fallback;
     return value;
@@ -38,7 +50,7 @@ abstract final class Env {
   /// RuStore Console application id (https://console.rustore.ru/apps/{id}).
   /// Required for Android billing; override via `.env` / `--dart-define`.
   static String get rustoreConsoleAppId =>
-      _envOr('RUSTORE_CONSOLE_APP_ID', '');
+      _envOr('RUSTORE_CONSOLE_APP_ID', '2063737170');
 
   /// Web / Windows (Firebase Console web app) — same defaults as otter-app.
   static String get firebaseApiKey => _envOr(
@@ -112,7 +124,7 @@ abstract final class Env {
   /// endpoint returns `client_secret is missing` if it is omitted. Load only
   /// from `.env` — never hardcode in Dart sources.
   static String get firebaseGoogleDesktopClientSecret =>
-      dotenv.env['FIREBASE_GOOGLE_DESKTOP_CLIENT_SECRET']?.trim() ?? '';
+      _envOr('FIREBASE_GOOGLE_DESKTOP_CLIENT_SECRET', '');
 
   static String? get firebaseMeasurementId {
     final value = _envOr('FIREBASE_MEASUREMENT_ID', 'G-BENPFYCBZM');

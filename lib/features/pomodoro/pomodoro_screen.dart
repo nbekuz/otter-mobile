@@ -185,7 +185,7 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen> {
                     }
 
                     return SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
                       child: body,
                     );
                   },
@@ -553,7 +553,7 @@ class _PomodoroTimerCard extends StatelessWidget {
       width: double.infinity,
       padding: EdgeInsets.symmetric(
         horizontal: expand ? 40 : 24,
-        vertical: expand ? 32 : 24,
+        vertical: expand ? 32 : 16,
       ),
       decoration: BoxDecoration(
         color: OtterColors.surface(isDark),
@@ -596,16 +596,16 @@ class _PomodoroTimerCard extends StatelessWidget {
             );
           }),
         ),
-        SizedBox(height: expand ? 28 : 24),
+        SizedBox(height: expand ? 28 : 16),
         LayoutBuilder(
           builder: (context, constraints) {
             final maxByWidth = constraints.maxWidth;
             final maxByHeight = expand
                 ? (MediaQuery.sizeOf(context).height * 0.42)
-                : 280.0;
-            final timerSize = (maxByWidth * (expand ? 0.55 : 0.65)).clamp(
-              180.0,
-              expand ? maxByHeight.clamp(220.0, 448.0) : 280.0,
+                : 188.0;
+            final timerSize = (maxByWidth * (expand ? 0.55 : 0.52)).clamp(
+              156.0,
+              expand ? maxByHeight.clamp(220.0, 448.0) : 188.0,
             );
             return SizedBox(
               width: timerSize,
@@ -663,7 +663,7 @@ class _PomodoroTimerCard extends StatelessWidget {
             );
           },
         ),
-        SizedBox(height: expand ? 36 : 32),
+        SizedBox(height: expand ? 36 : 18),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

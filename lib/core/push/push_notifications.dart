@@ -388,6 +388,7 @@ class PushNotifications {
       _presentInAppReminder(taskId: taskId, title: taskTitle, body: body);
     }
 
+    await _rememberReminderNotification(taskId, message.hashCode);
     await _local.show(
       message.hashCode,
       title,
@@ -490,6 +491,7 @@ class PushNotifications {
         _presentInAppReminder(taskId: key, title: title, body: body);
 
         if (_pushSupported) {
+          await _rememberReminderNotification(key, id);
           await _local.show(
             id,
             'Оттер — напоминание',
@@ -512,6 +514,65 @@ class PushNotifications {
       }
     } catch (e, st) {
       debugPrint('[PushNotifications] pollDue failed: $e\n$st');
+    }
+  }
+
+  Future<void> _rememberReminderNotification(String taskId, int notificationId) async {
+    if (taskId.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'otter.reminder.notif.$taskId';
+      final ids = [...?prefs.getStringList(key)];
+      final raw = '$notificationId';
+      if (!ids.contains(raw)) ids.add(raw);
+      await prefs.setStringList(key, ids);
+    } catch (_) {}
+  }
+
+  /// Removes the tray reminder after the task is completed.
+  ///
+  /// FCM posts background reminders with id 0 and a generated tag, and the
+  /// Android plugin does not return the payload for active notifications.
+  /// Match the task title as well, then cancel by both id and tag.
+  Future<void> cancelTaskReminder(String taskId, {String? title}) async {
+    if (taskId.isEmpty) return;
+    try {
+      final parsed = int.tryParse(taskId);
+      if (parsed != null) await _local.cancel(parsed);
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'otter.reminder.notif.$taskId';
+      for (final raw in prefs.getStringList(key) ?? const <String>[]) {
+        final id = int.tryParse(raw);
+        if (id != null) await _local.cancel(id);
+      }
+      await prefs.remove(key);
+      if (_pushSupported) {
+        final active = await _local.getActiveNotifications();
+        final taskTitle = title?.trim() ?? '';
+        for (final item in active) {
+          final id = item.id;
+          if (id == null) continue;
+          final channel = item.channelId;
+          if (channel != null &&
+              channel.isNotEmpty &&
+              channel != _taskRemindersChannelId) {
+            continue;
+          }
+          final payload = item.payload ?? '';
+          final body = item.body?.trim() ?? '';
+          final bigText = item.bigText?.trim() ?? '';
+          final matchesPayload =
+              payload == taskId || payload.endsWith(taskId);
+          final matchesTitle = taskTitle.isNotEmpty &&
+              (body == taskTitle || bigText == taskTitle);
+          final matchesId = id.toString() == taskId;
+          if (matchesPayload || matchesTitle || matchesId) {
+            await _local.cancel(id, tag: item.tag);
+          }
+        }
+      }
+    } catch (e, st) {
+      debugPrint('[PushNotifications] cancel reminder failed: $e\n$st');
     }
   }
 }

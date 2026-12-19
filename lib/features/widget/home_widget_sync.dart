@@ -77,6 +77,21 @@ class HomeWidgetSync {
       'tasksJson',
       jsonEncode(snapshot.tasks.map((e) => e.toJson()).toList()),
     );
+    await HomeWidget.saveWidgetData<String>(
+      'allTasksJson',
+      jsonEncode([
+        for (final task in allTasks)
+          {
+            'id': task.id,
+            'title': task.title,
+            'dueDate': task.dueDate,
+            'dueTime': task.dueTime,
+            'completed': task.completed,
+            'priority': task.priority.name,
+            'repeat': task.repeat != RepeatType.none,
+          },
+      ]),
+    );
 
     for (var i = 0; i < 8; i++) {
       final t = i < snapshot.tasks.length ? snapshot.tasks[i] : null;
@@ -119,9 +134,34 @@ class HomeWidgetSync {
       );
     }
 
+    await HomeWidget.saveWidgetData<bool>('loggedIn', true);
     await HomeWidget.updateWidget(
       name: kOtterWidgetProviderName,
       androidName: kOtterWidgetAndroidName,
+      qualifiedAndroidName: 'com.nbekdev.otter.OtterCalendarWidgetProvider',
+    );
+  }
+
+  /// Removes task titles from the home widget after logout.
+  static Future<void> clear() async {
+    if (!supportsHomeWidget) return;
+    try {
+      await HomeWidget.setAppGroupId('group.com.nbekdev.otter');
+    } catch (_) {}
+    await HomeWidget.saveWidgetData<bool>('loggedIn', false);
+    await HomeWidget.saveWidgetData<String>('tasksJson', '[]');
+    await HomeWidget.saveWidgetData<String>('allTasksJson', '[]');
+    for (var i = 0; i < 8; i++) {
+      await HomeWidget.saveWidgetData<String>('task_${i}_id', '');
+      await HomeWidget.saveWidgetData<String>('task_${i}_title', '');
+      await HomeWidget.saveWidgetData<String>('task_${i}_label', '');
+      await HomeWidget.saveWidgetData<bool>('task_${i}_completed', false);
+      await HomeWidget.saveWidgetData<bool>('task_${i}_visible', false);
+    }
+    await HomeWidget.updateWidget(
+      name: kOtterWidgetProviderName,
+      androidName: kOtterWidgetAndroidName,
+      qualifiedAndroidName: 'com.nbekdev.otter.OtterCalendarWidgetProvider',
     );
   }
 }

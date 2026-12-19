@@ -454,7 +454,60 @@ class PremiumNotifier extends StateNotifier<PremiumState> {
   }
 
   Future<void> loadAll() async {
-    state = state.copyWith(loading: true, clearError: true, clearPurchaseError: true);
+    final hasContent = state.tariffs.isNotEmpty || state.features.isNotEmpty;
+    state = state.copyWith(
+      loading: !hasContent,
+      clearError: true,
+      clearPurchaseError: true,
+      features: hasContent
+          ? null
+          : [
+              ApiPremiumFeature(
+                key: 'calendar',
+                title: 'Календарь',
+                isPremium: true,
+                isEnabled: true,
+              ),
+              ApiPremiumFeature(
+                key: 'matrix',
+                title: 'Матрица Эйзенхауэра',
+                isPremium: true,
+                isEnabled: true,
+              ),
+              ApiPremiumFeature(
+                key: 'pomodoro',
+                title: 'Помодоро',
+                isPremium: true,
+                isEnabled: true,
+              ),
+            ],
+      tariffs: hasContent
+          ? null
+          : [
+              ApiTariff(
+                code: 'monthly',
+                title: 'Месячная подписка',
+                description: '',
+                price: '150',
+                currency: 'RUB',
+                durationDays: 30,
+                promoDays: 30,
+                isRecurring: true,
+                sortOrder: 1,
+              ),
+              ApiTariff(
+                code: 'yearly',
+                title: 'Годовая подписка',
+                description: '',
+                price: '1500',
+                currency: 'RUB',
+                durationDays: 365,
+                promoDays: 30,
+                isRecurring: true,
+                sortOrder: 2,
+              ),
+            ],
+    );
     try {
       final service = _ref.read(premiumServiceProvider);
       final results = await Future.wait([
@@ -1741,6 +1794,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
     await _ref.read(tokenStorageProvider).clear();
     await _ref.read(tokenStorageProvider).clearProfileNames();
+    try {
+      await HomeWidgetSync.clear();
+    } catch (_) {}
     state = const AuthState();
     _ref.invalidate(tasksStateProvider);
   }
@@ -1818,6 +1874,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
       );
       unawaited(_persistGroups());
       unawaited(_publishHomeWidget());
+      unawaited(_cancelCompletedReminders());
       notifyNetworkReachability(false);
       if (!_replaying) unawaited(_replayIfPending());
     } catch (e) {
@@ -1844,6 +1901,19 @@ class TasksNotifier extends StateNotifier<TasksState> {
       await HomeWidgetSync.publish(allTasks: flattenTasks(state));
     } catch (_) {
       /* widget update is best-effort */
+    }
+  }
+
+  Future<void> _cancelCompletedReminders() async {
+    final push = _ref.read(pushNotificationsProvider);
+    for (final task in flattenTasks(state)) {
+      if (!task.completed) continue;
+      try {
+        await push.cancelTaskReminder(
+          resolveRealTaskId(task.id),
+          title: task.title,
+        );
+      } catch (_) {}
     }
   }
 
@@ -2037,6 +2107,14 @@ class TasksNotifier extends StateNotifier<TasksState> {
         completedAt: optimistic.completedAt,
       ));
     }
+    unawaited(_publishHomeWidget());
+    if (willComplete) {
+      unawaited(
+        _ref
+            .read(pushNotificationsProvider)
+            .cancelTaskReminder(realId, title: existing.title),
+      );
+    }
 
     try {
       if (isLocalTaskId(realId)) {
@@ -2048,6 +2126,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
           ),
         );
         unawaited(_persistGroups());
+        unawaited(_publishHomeWidget());
         notifyTaskOutboxChanged();
         return;
       }

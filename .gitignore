@@ -37,6 +37,7 @@ migrate_working_dir/
 .env
 .env.bak
 .env.local
+assets/app.env
 client_secret_*.json
 
 # Symbolication related

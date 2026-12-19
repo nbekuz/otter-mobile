@@ -111,7 +111,7 @@ class PremiumOfferPanel extends StatelessWidget {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 12),
-          if (state.loading)
+          if (state.loading && state.features.isEmpty && state.tariffs.isEmpty)
             const Center(child: CircularProgressIndicator())
           else ...[
             ...state.features.map(

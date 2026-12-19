@@ -128,6 +128,7 @@ class AppShell extends ConsumerWidget {
       path.contains('new-task') ||
       path.contains('/profile') ||
       path.contains('/widget') ||
+      path.contains('/pomodoro') ||
       path.endsWith('/settings') ||
       path.contains('/settings?');
 

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Оттер</string>
+    <string name="app_name">Оттер / Otter</string>
+    <string name="otter_widget_label">Оттер / Otter</string>
     <string name="otter_widget_description">Календарь и задачи Оттер</string>
     <string name="otter_widget_no_tasks">Нет задач</string>
+    <string name="otter_widget_logged_out">Войдите в Оттер</string>
 </resources>

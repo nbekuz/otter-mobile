@@ -2,8 +2,10 @@ package com.nbekdev.otter
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Color
+import android.graphics.Paint
 import android.net.Uri
 import android.view.View
 import android.widget.RemoteViews
@@ -11,6 +13,21 @@ import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetProvider
 
 class OtterCalendarWidgetProvider : HomeWidgetProvider() {
+  override fun onReceive(context: Context, intent: Intent) {
+    if (intent.action == OtterWidgetActions.ACTION) {
+      val pending = goAsync()
+      Thread {
+        try {
+          OtterWidgetActions.handle(context.applicationContext, intent.data)
+        } finally {
+          pending.finish()
+        }
+      }.start()
+      return
+    }
+    super.onReceive(context, intent)
+  }
+
   override fun onUpdate(
     context: Context,
     appWidgetManager: AppWidgetManager,
@@ -29,27 +46,15 @@ class OtterCalendarWidgetProvider : HomeWidgetProvider() {
 
       views.setOnClickPendingIntent(
         R.id.widget_today_btn,
-        HomeWidgetLaunchIntent.getActivity(
-          context,
-          MainActivity::class.java,
-          Uri.parse("otter://widget?action=today"),
-        ),
+        OtterWidgetActions.pendingIntent(context, "otter://widget?action=today", 11),
       )
       views.setOnClickPendingIntent(
         R.id.widget_prev,
-        HomeWidgetLaunchIntent.getActivity(
-          context,
-          MainActivity::class.java,
-          Uri.parse("otter://widget?action=prev"),
-        ),
+        OtterWidgetActions.pendingIntent(context, "otter://widget?action=prev", 12),
       )
       views.setOnClickPendingIntent(
         R.id.widget_next,
-        HomeWidgetLaunchIntent.getActivity(
-          context,
-          MainActivity::class.java,
-          Uri.parse("otter://widget?action=next"),
-        ),
+        OtterWidgetActions.pendingIntent(context, "otter://widget?action=next", 13),
       )
       views.setOnClickPendingIntent(
         R.id.widget_add,
@@ -61,11 +66,7 @@ class OtterCalendarWidgetProvider : HomeWidgetProvider() {
       )
       views.setOnClickPendingIntent(
         R.id.widget_refresh,
-        HomeWidgetLaunchIntent.getActivity(
-          context,
-          MainActivity::class.java,
-          Uri.parse("otter://widget?action=refresh"),
-        ),
+        OtterWidgetActions.pendingIntent(context, "otter://widget?action=refresh", 14),
       )
       views.setOnClickPendingIntent(
         R.id.widget_settings,
@@ -99,8 +100,8 @@ class OtterCalendarWidgetProvider : HomeWidgetProvider() {
         val key = widgetData.getString("day_${i}_key", "") ?: ""
         val label = widgetData.getString("day_${i}_label", "") ?: ""
         val num = widgetData.getInt("day_${i}_num", 0)
-        val selected = widgetData.getBoolean("day_${i}_selected", false)
-        val isToday = widgetData.getBoolean("day_${i}_today", false)
+        val selected = widgetData.flag("day_${i}_selected")
+        val isToday = widgetData.flag("day_${i}_today")
 
         views.setTextViewText(ids.second, label)
         views.setTextViewText(ids.third, if (num > 0) num.toString() else "")
@@ -117,15 +118,20 @@ class OtterCalendarWidgetProvider : HomeWidgetProvider() {
         if (key.isNotEmpty()) {
           views.setOnClickPendingIntent(
             ids.first,
-            HomeWidgetLaunchIntent.getActivity(
+            OtterWidgetActions.pendingIntent(
               context,
-              MainActivity::class.java,
-              Uri.parse("otter://widget?action=day&date=$key"),
+              "otter://widget?action=day&date=$key",
+              20 + i,
             ),
           )
         }
       }
 
+      val loggedIn = if (widgetData.contains("loggedIn")) {
+        widgetData.flag("loggedIn")
+      } else {
+        true
+      }
       var visibleCount = 0
       val taskRows = listOf(
         TaskRowIds(R.id.task_0, R.id.task_0_title, R.id.task_0_label, R.id.task_0_repeat, R.id.task_0_check),
@@ -139,7 +145,7 @@ class OtterCalendarWidgetProvider : HomeWidgetProvider() {
       )
 
       taskRows.forEachIndexed { i, row ->
-        val visible = widgetData.getBoolean("task_${i}_visible", false)
+        val visible = loggedIn && widgetData.flag("task_${i}_visible")
         if (!visible) {
           views.setViewVisibility(row.row, View.GONE)
           return@forEachIndexed
@@ -150,8 +156,8 @@ class OtterCalendarWidgetProvider : HomeWidgetProvider() {
         val title = widgetData.getString("task_${i}_title", "") ?: ""
         val label = widgetData.getString("task_${i}_label", "") ?: ""
         val priority = widgetData.getString("task_${i}_priority", "none") ?: "none"
-        val completed = widgetData.getBoolean("task_${i}_completed", false)
-        val repeat = widgetData.getBoolean("task_${i}_repeat", false)
+        val completed = widgetData.flag("task_${i}_completed")
+        val repeat = widgetData.flag("task_${i}_repeat")
 
         views.setTextViewText(row.title, title)
         views.setTextViewText(row.label, label)
@@ -160,7 +166,19 @@ class OtterCalendarWidgetProvider : HomeWidgetProvider() {
           row.title,
           if (completed) Color.parseColor("#9AA3AF") else Color.parseColor("#F3F4F6"),
         )
-        views.setImageViewResource(row.check, priorityCheckDrawable(priority))
+        views.setInt(
+          row.title,
+          "setPaintFlags",
+          if (completed) {
+            Paint.STRIKE_THRU_TEXT_FLAG or Paint.ANTI_ALIAS_FLAG
+          } else {
+            Paint.ANTI_ALIAS_FLAG
+          },
+        )
+        views.setImageViewResource(
+          row.check,
+          if (completed) R.drawable.otter_widget_check_done else priorityCheckDrawable(priority),
+        )
 
         if (id.isNotEmpty()) {
           views.setOnClickPendingIntent(
@@ -173,21 +191,38 @@ class OtterCalendarWidgetProvider : HomeWidgetProvider() {
           )
           views.setOnClickPendingIntent(
             row.check,
-            HomeWidgetLaunchIntent.getActivity(
+            OtterWidgetActions.pendingIntent(
               context,
-              MainActivity::class.java,
-              Uri.parse("otter://widget?action=toggle&id=$id"),
+              "otter://widget?action=toggle&id=$id",
+              40 + i,
             ),
           )
         }
       }
 
+      views.setTextViewText(
+        R.id.widget_empty,
+        if (loggedIn) {
+          context.getString(R.string.otter_widget_no_tasks)
+        } else {
+          context.getString(R.string.otter_widget_logged_out)
+        },
+      )
       views.setViewVisibility(
         R.id.widget_empty,
         if (visibleCount == 0) View.VISIBLE else View.GONE,
       )
 
       appWidgetManager.updateAppWidget(widgetId, views)
+    }
+  }
+
+  private fun SharedPreferences.flag(key: String): Boolean {
+    return when (val value = all[key]) {
+      is Boolean -> value
+      is String -> value.equals("true", ignoreCase = true) || value == "1"
+      is Int -> value != 0
+      else -> false
     }
   }
 

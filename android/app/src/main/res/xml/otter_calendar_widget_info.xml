@@ -11,4 +11,5 @@
     android:previewImage="@mipmap/ic_launcher"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
+    android:label="@string/otter_widget_label"
     android:description="@string/otter_widget_description" />

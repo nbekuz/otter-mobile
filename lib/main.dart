@@ -12,13 +12,17 @@ import 'core/config/env.dart';
 import 'core/firebase/firebase_bootstrap.dart';
 import 'core/platform/windows_title_bar.dart';
 import 'core/providers/providers.dart';
+import 'core/storage/token_storage.dart';
 import 'core/push/push_notifications.dart';
 import 'data/services/rustore_billing_service.dart';
+import 'features/widget/widget_background.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Env.load();
   await initializeDateFormatting('ru', null);
+  await registerOtterWidgetInteractivity();
+  await TokenStorage().mirrorTokensForWidget();
 
   // Apply saved theme before first frame so Windows title bar + auth
   // scaffolds don't flash light when dark mode is on.

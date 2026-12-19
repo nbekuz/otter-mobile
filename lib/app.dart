@@ -42,6 +42,10 @@ class _OtterAppState extends ConsumerState<OtterApp>
       try {
         await ref.read(offlineSyncProvider.notifier).refresh();
       } catch (_) {}
+      if (!ref.read(authStateProvider).isAuthenticated) return;
+      try {
+        await ref.read(tasksStateProvider.notifier).loadGrouped();
+      } catch (_) {}
     });
     if (!isRustoreBillingActiveFor(ref.read(authStateProvider).user?.email)) {
       return;
