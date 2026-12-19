@@ -39,6 +39,10 @@ class _OtterAppState extends ConsumerState<OtterApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
     Future.microtask(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await consumePendingWidgetLaunch(ref);
+    });
+    Future.microtask(() async {
       try {
         await ref.read(offlineSyncProvider.notifier).refresh();
       } catch (_) {}

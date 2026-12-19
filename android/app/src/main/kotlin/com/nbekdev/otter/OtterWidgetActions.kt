@@ -33,15 +33,42 @@ object OtterWidgetActions {
     return PendingIntent.getBroadcast(context, requestCode, intent, flags)
   }
 
+  fun launchIntent(context: Context, uri: String, requestCode: Int): PendingIntent {
+    val intent = Intent(context, MainActivity::class.java).apply {
+      action = "es.antonborri.home_widget.action.LAUNCH"
+      data = Uri.parse(uri)
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    }
+    var flags = PendingIntent.FLAG_UPDATE_CURRENT
+    if (Build.VERSION.SDK_INT >= 23) flags = flags or PendingIntent.FLAG_IMMUTABLE
+    return PendingIntent.getActivity(context, requestCode, intent, flags)
+  }
+
+  fun listClickTemplate(context: Context, widgetId: Int): PendingIntent {
+    val intent = Intent(context, OtterCalendarWidgetProvider::class.java).apply {
+      action = ACTION
+    }
+    var flags = PendingIntent.FLAG_UPDATE_CURRENT
+    if (Build.VERSION.SDK_INT >= 31) {
+      flags = flags or PendingIntent.FLAG_MUTABLE
+    }
+    return PendingIntent.getBroadcast(context, 1000 + widgetId, intent, flags)
+  }
+
   fun handle(context: Context, uri: Uri?) {
     if (uri == null) return
+    val action = uri.getQueryParameter("action").orEmpty()
+    if (action == "open") {
+      openTask(context, uri.getQueryParameter("id").orEmpty())
+      return
+    }
     val token = sessionToken(context)
     if (token.isNullOrEmpty()) {
       clearLoggedOut(context)
       redraw(context)
       return
     }
-    when (uri.getQueryParameter("action").orEmpty()) {
+    when (action) {
       "today" -> {
         saveSelected(context, todayKey())
         renderSelected(context)
@@ -122,30 +149,86 @@ object OtterWidgetActions {
       ?: return
     val groups = JSONArray(body)
     val tasks = JSONArray()
+    val seen = mutableSetOf<String>()
     for (i in 0 until groups.length()) {
       val group = groups.optJSONObject(i) ?: continue
       val items = group.optJSONArray("tasks") ?: continue
       for (j in 0 until items.length()) {
         val raw = items.optJSONObject(j) ?: continue
-        tasks.put(taskFromApi(raw))
+        val task = taskFromApi(raw)
+        val id = task.optString("id")
+        if (id.isNotEmpty() && !seen.add(id)) continue
+        tasks.put(task)
       }
     }
+    appendCompletedTasks(context, token, tasks, seen)
     writeTasks(context, tasks)
   }
 
+  private fun appendCompletedTasks(
+    context: Context,
+    token: String,
+    tasks: JSONArray,
+    seen: MutableSet<String>,
+  ) {
+    var offset = 0
+    while (offset < 1000) {
+      val body = requestBody(
+        context,
+        token,
+        "GET",
+        "$API/tasks/?is_completed=true&limit=100&offset=$offset&_=${System.currentTimeMillis()}",
+      ) ?: return
+      val page = try {
+        JSONObject(body)
+      } catch (_: Exception) {
+        return
+      }
+      val results = page.optJSONArray("results") ?: return
+      for (i in 0 until results.length()) {
+        val raw = results.optJSONObject(i) ?: continue
+        val task = taskFromApi(raw)
+        val id = task.optString("id")
+        if (id.isEmpty() || !seen.add(id)) continue
+        tasks.put(task)
+      }
+      if (page.isNull("next") || results.length() == 0) return
+      offset += results.length()
+    }
+  }
+
   private fun taskFromApi(raw: JSONObject): JSONObject {
-    val dueAt = raw.optString("due_at")
-    val dueDate = if (dueAt.length >= 10) dueAt.substring(0, 10) else ""
-    val dueTime = if (dueAt.length >= 16) dueAt.substring(11, 16) else ""
-    val repeat = raw.optString("repeat_unit").let { it.isNotEmpty() && it != "none" && it != "null" }
+    val dueAt = jsonText(raw, "due_at")
+    val clock = wallClock(dueAt)
+    val allDay = raw.optBoolean("is_all_day")
+    val dueDate = clock?.first ?: ""
+    val rawDueTime = clock?.second.orEmpty()
+    val dueTime = if (allDay || rawDueTime == "00:00") "" else rawDueTime
+    val repeat = jsonText(raw, "repeat_unit").let { it.isNotEmpty() && it != "none" }
     return JSONObject()
       .put("id", raw.opt("id")?.toString() ?: "")
-      .put("title", raw.optString("title"))
+      .put("title", jsonText(raw, "title"))
       .put("dueDate", dueDate)
       .put("dueTime", dueTime)
       .put("completed", raw.optBoolean("is_completed"))
-      .put("priority", priorityName(raw.optString("priority")))
+      .put("priority", priorityName(jsonText(raw, "priority")))
       .put("repeat", repeat)
+  }
+
+  private fun wallClock(iso: String): Pair<String, String>? {
+    if (iso.isEmpty()) return null
+    return try {
+      val local = java.time.OffsetDateTime.parse(iso)
+        .atZoneSameInstant(java.time.ZoneId.systemDefault())
+      local.toLocalDate().toString() to "%02d:%02d".format(local.hour, local.minute)
+    } catch (_: Exception) {
+      try {
+        val local = java.time.LocalDateTime.parse(iso.take(19))
+        local.toLocalDate().toString() to "%02d:%02d".format(local.hour, local.minute)
+      } catch (_: Exception) {
+        if (iso.length >= 10) iso.substring(0, 10) to "" else null
+      }
+    }
   }
 
   private fun priorityName(raw: String): String = when (raw) {
@@ -163,11 +246,13 @@ object OtterWidgetActions {
     val dayTasks = mutableListOf<JSONObject>()
     for (i in 0 until tasks.length()) {
       val task = tasks.optJSONObject(i) ?: continue
-      if (task.optString("dueDate") == selected) dayTasks.add(task)
+      if (jsonText(task, "dueDate") != selected) continue
+      if (!showCompleted(context) && task.optBoolean("completed")) continue
+      dayTasks.add(task)
     }
     dayTasks.sortWith(
-      compareBy<JSONObject> { it.optString("dueTime").ifEmpty { "99:99" } }
-        .thenBy { it.optString("title") },
+      compareBy<JSONObject> { jsonText(it, "dueTime").ifEmpty { "99:99" } }
+        .thenBy { jsonText(it, "title") },
     )
     val edit = prefs.edit()
     edit.putBoolean("loggedIn", true)
@@ -187,17 +272,19 @@ object OtterWidgetActions {
     for (i in 0 until 8) {
       val task = dayTasks.getOrNull(i)
       edit.putBoolean("task_${i}_visible", task != null)
-      edit.putString("task_${i}_id", task?.optString("id") ?: "")
-      edit.putString("task_${i}_title", task?.optString("title") ?: "")
-      val dueTime = task?.optString("dueTime").orEmpty()
+      edit.putString("task_${i}_id", task?.let { jsonText(it, "id") } ?: "")
+      edit.putString("task_${i}_title", task?.let { jsonText(it, "title") } ?: "")
+      val dueTime = task?.let { jsonText(it, "dueTime") }.orEmpty().let {
+        if (it == "00:00") "" else it
+      }
       val label = when {
         task == null -> ""
         dueTime.isNotEmpty() -> dueTime
         selected == today -> "Сегодня"
-        else -> task.optString("dueDate")
+        else -> jsonText(task, "dueDate")
       }
       edit.putString("task_${i}_label", label)
-      edit.putString("task_${i}_priority", task?.optString("priority") ?: "")
+      edit.putString("task_${i}_priority", task?.let { jsonText(it, "priority") } ?: "")
       edit.putBoolean("task_${i}_completed", task?.optBoolean("completed") ?: false)
       edit.putBoolean("task_${i}_repeat", task?.optBoolean("repeat") ?: false)
     }
@@ -217,6 +304,15 @@ object OtterWidgetActions {
     edit.commit()
   }
 
+  private fun openTask(context: Context, id: String) {
+    val uri = if (id.isEmpty()) {
+      Uri.parse("otter://widget")
+    } else {
+      Uri.parse("otter://widget?action=open&id=$id")
+    }
+    launchIntent(context, uri.toString(), 17).send()
+  }
+
   private fun redraw(context: Context) {
     val manager = AppWidgetManager.getInstance(context)
     val ids = manager.getAppWidgetIds(ComponentName(context, OtterCalendarWidgetProvider::class.java))
@@ -225,6 +321,7 @@ object OtterWidgetActions {
       putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
     }
     context.sendBroadcast(intent)
+    manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_task_list)
   }
 
   private fun readTasks(context: Context): JSONArray {
@@ -244,6 +341,17 @@ object OtterWidgetActions {
       .commit()
   }
 
+  private fun showCompleted(context: Context): Boolean {
+    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    if (!prefs.contains("widgetShowCompleted")) return true
+    return when (val value = prefs.all["widgetShowCompleted"]) {
+      is Boolean -> value
+      is String -> value.equals("true", ignoreCase = true) || value == "1"
+      is Int -> value != 0
+      else -> true
+    }
+  }
+
   private fun selectedDate(context: Context): String {
     val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
       .getString("selectedDate", null)
@@ -260,6 +368,12 @@ object OtterWidgetActions {
   private fun sessionToken(context: Context): String? {
     return context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
       .getString("flutter.otter.access", null)
+  }
+
+  private fun jsonText(task: JSONObject, key: String): String {
+    if (!task.has(key) || task.isNull(key)) return ""
+    val value = task.optString(key).trim()
+    return if (value.isEmpty() || value.equals("null", ignoreCase = true)) "" else value
   }
 
   private fun todayKey(): String =

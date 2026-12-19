@@ -109,15 +109,31 @@ const _androidReminderActions = <AndroidNotificationAction>[
   ),
 ];
 
-/// Local notification payload: `n:<inboxId>` or bare `task_id`.
+/// Local notification payload: `n:<inboxId>`, `n:<inboxId>:t:<taskId>`, or bare `task_id`.
 String _pushPayloadFromData(Map<String, dynamic> data) {
-  final notificationId = data['notification_id']?.toString();
-  if (notificationId != null &&
-      notificationId.isNotEmpty &&
-      notificationId != '0') {
+  final notificationId = data['notification_id']?.toString() ?? '';
+  final taskId = data['task_id']?.toString() ?? '';
+  if (notificationId.isNotEmpty && notificationId != '0') {
+    if (taskId.isNotEmpty) return 'n:$notificationId:t:$taskId';
     return 'n:$notificationId';
   }
-  return data['task_id']?.toString() ?? '';
+  return taskId;
+}
+
+int? inboxIdFromNotificationPayload(String raw) {
+  if (!raw.startsWith('n:')) return null;
+  final inbox = raw.substring(2).split(':').first;
+  final id = int.tryParse(inbox);
+  if (id == null || id <= 0) return null;
+  return id;
+}
+
+String taskIdFromNotificationPayload(String raw) {
+  if (!raw.startsWith('n:')) return raw;
+  final parts = raw.split(':');
+  final marker = parts.indexOf('t');
+  if (marker >= 0 && marker + 1 < parts.length) return parts[marker + 1];
+  return '';
 }
 
 class PushNotifications {
@@ -370,7 +386,10 @@ class PushNotifications {
         message.data['title']?.toString() ??
         'Оттер';
     final body =
-        message.notification?.body ?? message.data['body']?.toString() ?? '';
+        message.notification?.body ??
+        message.data['body']?.toString() ??
+        message.data['task_title']?.toString() ??
+        '';
     final taskId = message.data['task_id']?.toString() ?? '';
     final payload = _pushPayloadFromData(message.data);
     final taskTitle =
@@ -429,15 +448,7 @@ class PushNotifications {
 
   void _onLocalNotificationResponse(NotificationResponse response) {
     final raw = response.payload ?? '';
-    if (raw.startsWith('n:')) {
-      final inboxId = int.tryParse(raw.substring(2));
-      if (inboxId != null && inboxId > 0) {
-        _openNotification(inboxId);
-      }
-      return;
-    }
-
-    final taskId = raw;
+    final taskId = taskIdFromNotificationPayload(raw);
     final parsed = int.tryParse(taskId);
     switch (response.actionId) {
       case _completeActionId:
@@ -446,6 +457,7 @@ class PushNotifications {
         _reminders.complete(parsed).then((_) async {
           await _onTasksChanged?.call();
         }).catchError((_) {});
+        return;
       case _postponeActionId:
         if (taskId.isEmpty) return;
         // Open in-app reminder card → user picks 15м / 30м / 1ч / 3ч / Завтра.
@@ -453,17 +465,24 @@ class PushNotifications {
           taskId: taskId,
           title: 'Напоминание о задаче',
         );
+        return;
       case _dismissActionId:
         if (parsed == null) return;
         // ignore: discarded_futures
         _reminders.ack(parsed).catchError((_) {});
-      default:
-        if (parsed != null) {
-          // ignore: discarded_futures
-          _reminders.ack(parsed).catchError((_) {});
-        }
-        if (taskId.isNotEmpty) _openTask(taskId);
+        return;
     }
+
+    final inboxId = inboxIdFromNotificationPayload(raw);
+    if (inboxId != null) {
+      _openNotification(inboxId);
+      return;
+    }
+    if (parsed != null) {
+      // ignore: discarded_futures
+      _reminders.ack(parsed).catchError((_) {});
+    }
+    if (taskId.isNotEmpty) _openTask(taskId);
   }
 
   /// Polling fallback when FCM is unavailable or delayed.

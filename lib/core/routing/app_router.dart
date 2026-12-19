@@ -25,6 +25,7 @@ import '../../features/notifications/notification_detail_screen.dart';
 import '../../features/legal/legal_screen.dart';
 import '../../features/legal/static_legal_screen.dart';
 import '../../features/widget/widget_screen.dart';
+import '../../features/widget/widget_settings_screen.dart';
 
 /// Root navigator for modals that must survive tab / route transitions.
 final appRootNavigatorKey = GlobalKey<NavigatorState>();
@@ -55,6 +56,45 @@ void _scheduleWebPremiumReturnSync(Ref ref) {
       BillingLogger.error('web premium return sync failed', e, st);
     }
   });
+}
+
+String _widgetAppLocation(Ref ref, Uri uri, String raw) {
+  final auth = ref.read(authStateProvider);
+  if (!auth.isAuthenticated && !auth.isBootstrapping) return '/login';
+
+  final parsed = uri.scheme == 'otter'
+      ? uri
+      : (Uri.tryParse(raw) ?? uri);
+  final action = parsed.queryParameters['action'] ?? uri.queryParameters['action'] ?? '';
+  switch (action) {
+    case 'settings':
+      return '/app/widget-settings';
+    case 'add':
+      final date = parsed.queryParameters['date'] ?? '';
+      if (date.length == 10) {
+        return '/app/new-task?dueDate=$date&returnTo=${Uri.encodeComponent('/app/widget')}';
+      }
+      return '/app/new-task?returnTo=${Uri.encodeComponent('/app/widget')}';
+    case 'open':
+      final id = parsed.queryParameters['id'] ?? '';
+      if (id.isNotEmpty) {
+        return '/app/new-task?taskId=${Uri.encodeComponent(id)}&returnTo=${Uri.encodeComponent('/app/widget')}';
+      }
+      return '/app/widget';
+    case 'refresh':
+      return '/app/widget';
+    default:
+      return '/app/widget';
+  }
+}
+
+bool _isWidgetDeepLink(Uri uri, String raw) {
+  if (uri.scheme == 'otter' &&
+      (uri.host == 'widget' || uri.path.contains('widget'))) {
+    return true;
+  }
+  final value = raw.toLowerCase();
+  return value.contains('otter://widget') || value.startsWith('/widget');
 }
 
 bool _isWebPremiumReturn(Uri uri, String raw) {
@@ -92,6 +132,10 @@ GoRouter createAppRouter(Ref ref, Listenable refreshListenable) {
         router.go(_safeLocationAfterBilling(ref));
         return;
       }
+      if (_isWidgetDeepLink(state.uri, raw)) {
+        router.go(_widgetAppLocation(ref, state.uri, raw));
+        return;
+      }
       BillingLogger.info('Unhandled route exception: $raw');
       router.go(_safeLocationAfterBilling(ref));
     },
@@ -109,6 +153,9 @@ GoRouter createAppRouter(Ref ref, Listenable refreshListenable) {
         BillingLogger.info('RuStore billing deep link (redirect): $raw');
         _scheduleBillingReturnSync(ref);
         return _safeLocationAfterBilling(ref);
+      }
+      if (_isWidgetDeepLink(state.uri, raw)) {
+        return _widgetAppLocation(ref, state.uri, raw);
       }
 
       final auth = ref.read(authStateProvider);
@@ -162,6 +209,7 @@ GoRouter createAppRouter(Ref ref, Listenable refreshListenable) {
               GoRoute(
                 path: 'new-task',
                 builder: (context, state) => NewTaskScreen(
+                  key: ValueKey(state.uri.toString()),
                   taskId: state.uri.queryParameters['taskId'],
                   initialDueDate: state.uri.queryParameters['dueDate'],
                   initialDueTime: state.uri.queryParameters['dueTime'],
@@ -180,6 +228,10 @@ GoRouter createAppRouter(Ref ref, Listenable refreshListenable) {
               GoRoute(
                 path: 'widget',
                 builder: (_, _) => const WidgetScreen(),
+              ),
+              GoRoute(
+                path: 'widget-settings',
+                builder: (_, _) => const WidgetSettingsScreen(),
               ),
               GoRoute(path: 'matrix', builder: (_, _) => const MatrixScreen()),
               GoRoute(

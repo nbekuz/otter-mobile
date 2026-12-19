@@ -1,7 +1,7 @@
 name: otter_mobile
 description: Оттер — планировщик задач (Android + Windows)
 publish_to: 'none'
-version: 1.0.36+36
+version: 1.0.43+43
 
 environment:
   sdk: ^3.12.0

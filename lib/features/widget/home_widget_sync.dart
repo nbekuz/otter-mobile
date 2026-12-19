@@ -6,6 +6,7 @@ import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/models/ui/ui_models.dart';
+import 'widget_appearance.dart';
 import 'widget_calendar_logic.dart';
 
 const kOtterWidgetProviderName = 'OtterCalendarWidgetProvider';
@@ -22,6 +23,16 @@ class HomeWidgetSync {
   HomeWidgetSync._();
 
   static Future<String> loadSelectedDateKey() async {
+    if (supportsHomeWidget) {
+      try {
+        final fromWidget = await HomeWidget.getWidgetData<String>('selectedDate');
+        if (fromWidget != null && fromWidget.length == 10) {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(_selectedDateKey, fromWidget);
+          return fromWidget;
+        }
+      } catch (_) {}
+    }
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(_selectedDateKey) ?? formatDateKey(DateTime.now());
   }
@@ -29,6 +40,10 @@ class HomeWidgetSync {
   static Future<void> saveSelectedDateKey(String dateKey) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_selectedDateKey, dateKey);
+    if (!supportsHomeWidget) return;
+    try {
+      await HomeWidget.saveWidgetData<String>('selectedDate', dateKey);
+    } catch (_) {}
   }
 
   static Future<void> goToday() async {
@@ -53,11 +68,14 @@ class HomeWidgetSync {
     final key = selectedDateKey ?? await loadSelectedDateKey();
     await saveSelectedDateKey(key);
     final selected = parseDateKey(key);
+    final appearance = await WidgetAppearanceStore.load();
     final snapshot = buildWidgetSnapshot(
       selected: selected,
       allTasks: allTasks,
-      maxTasks: 10,
+      maxTasks: 100,
+      showCompleted: appearance.showCompleted,
     );
+    await WidgetAppearanceStore.publish(appearance);
 
     try {
       await HomeWidget.setAppGroupId('group.com.nbekdev.otter');
@@ -84,8 +102,8 @@ class HomeWidgetSync {
           {
             'id': task.id,
             'title': task.title,
-            'dueDate': task.dueDate,
-            'dueTime': task.dueTime,
+            'dueDate': task.dueDate ?? '',
+            'dueTime': task.dueTime ?? '',
             'completed': task.completed,
             'priority': task.priority.name,
             'repeat': task.repeat != RepeatType.none,

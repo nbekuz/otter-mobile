@@ -1,12 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/otter_widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/otter_widget_background"
-    android:orientation="vertical"
-    android:padding="10dp">
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/widget_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="fitXY"
+        android:src="@drawable/otter_widget_background" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="10dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -27,8 +38,9 @@
 
         <TextView
             android:id="@+id/widget_prev"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="10dp"
             android:gravity="center"
             android:text="‹"
             android:textColor="#9AA3AF"
@@ -47,8 +59,9 @@
 
         <TextView
             android:id="@+id/widget_next"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="10dp"
             android:gravity="center"
             android:text="›"
             android:textColor="#9AA3AF"
@@ -129,61 +142,14 @@
         android:textSize="13sp"
         android:visibility="gone" />
 
-    <LinearLayout
-        android:id="@+id/widget_tasks"
+    <ListView
+        android:id="@+id/widget_task_list"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_marginTop="6dp"
         android:layout_weight="1"
-        android:orientation="vertical">
-
-        <LinearLayout android:id="@+id/task_0" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:paddingTop="6dp" android:paddingBottom="6dp" android:visibility="gone">
-            <ImageView android:id="@+id/task_0_check" android:layout_width="16dp" android:layout_height="16dp" android:contentDescription="@null" android:src="@drawable/otter_widget_checkbox" />
-            <TextView android:id="@+id/task_0_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:ellipsize="end" android:maxLines="1" android:textColor="#F3F4F6" android:textSize="13sp" />
-            <TextView android:id="@+id/task_0_repeat" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="↻" android:textColor="#9AA3AF" android:textSize="12sp" android:visibility="gone" />
-            <TextView android:id="@+id/task_0_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textColor="#9AA3AF" android:textSize="12sp" />
-        </LinearLayout>
-        <LinearLayout android:id="@+id/task_1" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:paddingTop="6dp" android:paddingBottom="6dp" android:visibility="gone">
-            <ImageView android:id="@+id/task_1_check" android:layout_width="16dp" android:layout_height="16dp" android:contentDescription="@null" android:src="@drawable/otter_widget_checkbox" />
-            <TextView android:id="@+id/task_1_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:ellipsize="end" android:maxLines="1" android:textColor="#F3F4F6" android:textSize="13sp" />
-            <TextView android:id="@+id/task_1_repeat" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="↻" android:textColor="#9AA3AF" android:textSize="12sp" android:visibility="gone" />
-            <TextView android:id="@+id/task_1_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textColor="#9AA3AF" android:textSize="12sp" />
-        </LinearLayout>
-        <LinearLayout android:id="@+id/task_2" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:paddingTop="6dp" android:paddingBottom="6dp" android:visibility="gone">
-            <ImageView android:id="@+id/task_2_check" android:layout_width="16dp" android:layout_height="16dp" android:contentDescription="@null" android:src="@drawable/otter_widget_checkbox" />
-            <TextView android:id="@+id/task_2_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:ellipsize="end" android:maxLines="1" android:textColor="#F3F4F6" android:textSize="13sp" />
-            <TextView android:id="@+id/task_2_repeat" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="↻" android:textColor="#9AA3AF" android:textSize="12sp" android:visibility="gone" />
-            <TextView android:id="@+id/task_2_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textColor="#9AA3AF" android:textSize="12sp" />
-        </LinearLayout>
-        <LinearLayout android:id="@+id/task_3" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:paddingTop="6dp" android:paddingBottom="6dp" android:visibility="gone">
-            <ImageView android:id="@+id/task_3_check" android:layout_width="16dp" android:layout_height="16dp" android:contentDescription="@null" android:src="@drawable/otter_widget_checkbox" />
-            <TextView android:id="@+id/task_3_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:ellipsize="end" android:maxLines="1" android:textColor="#F3F4F6" android:textSize="13sp" />
-            <TextView android:id="@+id/task_3_repeat" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="↻" android:textColor="#9AA3AF" android:textSize="12sp" android:visibility="gone" />
-            <TextView android:id="@+id/task_3_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textColor="#9AA3AF" android:textSize="12sp" />
-        </LinearLayout>
-        <LinearLayout android:id="@+id/task_4" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:paddingTop="6dp" android:paddingBottom="6dp" android:visibility="gone">
-            <ImageView android:id="@+id/task_4_check" android:layout_width="16dp" android:layout_height="16dp" android:contentDescription="@null" android:src="@drawable/otter_widget_checkbox" />
-            <TextView android:id="@+id/task_4_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:ellipsize="end" android:maxLines="1" android:textColor="#F3F4F6" android:textSize="13sp" />
-            <TextView android:id="@+id/task_4_repeat" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="↻" android:textColor="#9AA3AF" android:textSize="12sp" android:visibility="gone" />
-            <TextView android:id="@+id/task_4_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textColor="#9AA3AF" android:textSize="12sp" />
-        </LinearLayout>
-        <LinearLayout android:id="@+id/task_5" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:paddingTop="6dp" android:paddingBottom="6dp" android:visibility="gone">
-            <ImageView android:id="@+id/task_5_check" android:layout_width="16dp" android:layout_height="16dp" android:contentDescription="@null" android:src="@drawable/otter_widget_checkbox" />
-            <TextView android:id="@+id/task_5_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:ellipsize="end" android:maxLines="1" android:textColor="#F3F4F6" android:textSize="13sp" />
-            <TextView android:id="@+id/task_5_repeat" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="↻" android:textColor="#9AA3AF" android:textSize="12sp" android:visibility="gone" />
-            <TextView android:id="@+id/task_5_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textColor="#9AA3AF" android:textSize="12sp" />
-        </LinearLayout>
-        <LinearLayout android:id="@+id/task_6" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:paddingTop="6dp" android:paddingBottom="6dp" android:visibility="gone">
-            <ImageView android:id="@+id/task_6_check" android:layout_width="16dp" android:layout_height="16dp" android:contentDescription="@null" android:src="@drawable/otter_widget_checkbox" />
-            <TextView android:id="@+id/task_6_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:ellipsize="end" android:maxLines="1" android:textColor="#F3F4F6" android:textSize="13sp" />
-            <TextView android:id="@+id/task_6_repeat" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="↻" android:textColor="#9AA3AF" android:textSize="12sp" android:visibility="gone" />
-            <TextView android:id="@+id/task_6_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textColor="#9AA3AF" android:textSize="12sp" />
-        </LinearLayout>
-        <LinearLayout android:id="@+id/task_7" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:paddingTop="6dp" android:paddingBottom="6dp" android:visibility="gone">
-            <ImageView android:id="@+id/task_7_check" android:layout_width="16dp" android:layout_height="16dp" android:contentDescription="@null" android:src="@drawable/otter_widget_checkbox" />
-            <TextView android:id="@+id/task_7_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:ellipsize="end" android:maxLines="1" android:textColor="#F3F4F6" android:textSize="13sp" />
-            <TextView android:id="@+id/task_7_repeat" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="↻" android:textColor="#9AA3AF" android:textSize="12sp" android:visibility="gone" />
-            <TextView android:id="@+id/task_7_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textColor="#9AA3AF" android:textSize="12sp" />
-        </LinearLayout>
+        android:divider="@null"
+        android:scrollbars="vertical"
+        android:fadeScrollbars="false" />
     </LinearLayout>
-</LinearLayout>
+</FrameLayout>

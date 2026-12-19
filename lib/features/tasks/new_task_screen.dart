@@ -770,26 +770,41 @@ class _NewTaskScreenState extends ConsumerState<NewTaskScreen> {
                         ],
                       ),
                       clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _buildTitleSection(),
-                          _buildTabBar(),
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: KeyboardDismisser.dismiss,
-                              behavior: HitTestBehavior.opaque,
-                              child: SingleChildScrollView(
-                                keyboardDismissBehavior:
-                                    ScrollViewKeyboardDismissBehavior.onDrag,
-                                padding: const EdgeInsets.only(bottom: 8),
-                                child: _buildTabContent(),
+                      child: keyboardInset > 0
+                          ? SingleChildScrollView(
+                              keyboardDismissBehavior:
+                                  ScrollViewKeyboardDismissBehavior.onDrag,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _buildTitleSection(),
+                                  _buildTabBar(),
+                                  _buildTabContent(),
+                                  _buildFooter(),
+                                ],
                               ),
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _buildTitleSection(),
+                                _buildTabBar(),
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: KeyboardDismisser.dismiss,
+                                    behavior: HitTestBehavior.opaque,
+                                    child: SingleChildScrollView(
+                                      keyboardDismissBehavior:
+                                          ScrollViewKeyboardDismissBehavior
+                                              .onDrag,
+                                      padding: const EdgeInsets.only(bottom: 8),
+                                      child: _buildTabContent(),
+                                    ),
+                                  ),
+                                ),
+                                _buildFooter(),
+                              ],
                             ),
-                          ),
-                          _buildFooter(),
-                        ],
-                      ),
                     ),
                   ),
                 ),

@@ -5,11 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Color
-import android.graphics.Paint
 import android.net.Uri
-import android.view.View
 import android.widget.RemoteViews
-import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetProvider
 
 class OtterCalendarWidgetProvider : HomeWidgetProvider() {
@@ -37,13 +34,6 @@ class OtterCalendarWidgetProvider : HomeWidgetProvider() {
     appWidgetIds.forEach { widgetId ->
       val views = RemoteViews(context.packageName, R.layout.otter_calendar_widget)
 
-      val openApp = HomeWidgetLaunchIntent.getActivity(
-        context,
-        MainActivity::class.java,
-        Uri.parse("otter://widget"),
-      )
-      views.setOnClickPendingIntent(R.id.otter_widget_root, openApp)
-
       views.setOnClickPendingIntent(
         R.id.widget_today_btn,
         OtterWidgetActions.pendingIntent(context, "otter://widget?action=today", 11),
@@ -56,13 +46,15 @@ class OtterCalendarWidgetProvider : HomeWidgetProvider() {
         R.id.widget_next,
         OtterWidgetActions.pendingIntent(context, "otter://widget?action=next", 13),
       )
+      val selectedDate = widgetData.getString("selectedDate", "") ?: ""
+      val addUri = if (selectedDate.length == 10) {
+        "otter://widget?action=add&date=$selectedDate"
+      } else {
+        "otter://widget?action=add"
+      }
       views.setOnClickPendingIntent(
         R.id.widget_add,
-        HomeWidgetLaunchIntent.getActivity(
-          context,
-          MainActivity::class.java,
-          Uri.parse("otter://widget?action=add"),
-        ),
+        OtterWidgetActions.launchIntent(context, addUri, 15),
       )
       views.setOnClickPendingIntent(
         R.id.widget_refresh,
@@ -70,12 +62,10 @@ class OtterCalendarWidgetProvider : HomeWidgetProvider() {
       )
       views.setOnClickPendingIntent(
         R.id.widget_settings,
-        HomeWidgetLaunchIntent.getActivity(
-          context,
-          MainActivity::class.java,
-          Uri.parse("otter://widget?action=settings"),
-        ),
+        OtterWidgetActions.launchIntent(context, "otter://widget?action=settings", 16),
       )
+
+      applyAppearance(views, widgetData)
 
       val todayDay = widgetData.getInt("todayDay", 0)
       views.setTextViewText(
@@ -105,6 +95,7 @@ class OtterCalendarWidgetProvider : HomeWidgetProvider() {
 
         views.setTextViewText(ids.second, label)
         views.setTextViewText(ids.third, if (num > 0) num.toString() else "")
+        val light = (widgetData.getString("widgetTheme", "dark") ?: "dark") == "light"
         if (selected) {
           views.setInt(ids.third, "setBackgroundResource", R.drawable.otter_widget_day_selected)
           views.setTextColor(ids.third, Color.WHITE)
@@ -112,9 +103,17 @@ class OtterCalendarWidgetProvider : HomeWidgetProvider() {
           views.setInt(ids.third, "setBackgroundResource", 0)
           views.setTextColor(
             ids.third,
-            if (isToday) Color.parseColor("#007AFF") else Color.parseColor("#F3F4F6"),
+            when {
+              isToday -> Color.parseColor("#007AFF")
+              light -> Color.parseColor("#1A1A1A")
+              else -> Color.parseColor("#F3F4F6")
+            },
           )
         }
+        views.setTextColor(
+          ids.second,
+          if (light) Color.parseColor("#8E8E93") else Color.parseColor("#9AA3AF"),
+        )
         if (key.isNotEmpty()) {
           views.setOnClickPendingIntent(
             ids.first,
@@ -132,73 +131,16 @@ class OtterCalendarWidgetProvider : HomeWidgetProvider() {
       } else {
         true
       }
-      var visibleCount = 0
-      val taskRows = listOf(
-        TaskRowIds(R.id.task_0, R.id.task_0_title, R.id.task_0_label, R.id.task_0_repeat, R.id.task_0_check),
-        TaskRowIds(R.id.task_1, R.id.task_1_title, R.id.task_1_label, R.id.task_1_repeat, R.id.task_1_check),
-        TaskRowIds(R.id.task_2, R.id.task_2_title, R.id.task_2_label, R.id.task_2_repeat, R.id.task_2_check),
-        TaskRowIds(R.id.task_3, R.id.task_3_title, R.id.task_3_label, R.id.task_3_repeat, R.id.task_3_check),
-        TaskRowIds(R.id.task_4, R.id.task_4_title, R.id.task_4_label, R.id.task_4_repeat, R.id.task_4_check),
-        TaskRowIds(R.id.task_5, R.id.task_5_title, R.id.task_5_label, R.id.task_5_repeat, R.id.task_5_check),
-        TaskRowIds(R.id.task_6, R.id.task_6_title, R.id.task_6_label, R.id.task_6_repeat, R.id.task_6_check),
-        TaskRowIds(R.id.task_7, R.id.task_7_title, R.id.task_7_label, R.id.task_7_repeat, R.id.task_7_check),
-      )
-
-      taskRows.forEachIndexed { i, row ->
-        val visible = loggedIn && widgetData.flag("task_${i}_visible")
-        if (!visible) {
-          views.setViewVisibility(row.row, View.GONE)
-          return@forEachIndexed
-        }
-        visibleCount += 1
-        views.setViewVisibility(row.row, View.VISIBLE)
-        val id = widgetData.getString("task_${i}_id", "") ?: ""
-        val title = widgetData.getString("task_${i}_title", "") ?: ""
-        val label = widgetData.getString("task_${i}_label", "") ?: ""
-        val priority = widgetData.getString("task_${i}_priority", "none") ?: "none"
-        val completed = widgetData.flag("task_${i}_completed")
-        val repeat = widgetData.flag("task_${i}_repeat")
-
-        views.setTextViewText(row.title, title)
-        views.setTextViewText(row.label, label)
-        views.setViewVisibility(row.repeat, if (repeat) View.VISIBLE else View.GONE)
-        views.setTextColor(
-          row.title,
-          if (completed) Color.parseColor("#9AA3AF") else Color.parseColor("#F3F4F6"),
-        )
-        views.setInt(
-          row.title,
-          "setPaintFlags",
-          if (completed) {
-            Paint.STRIKE_THRU_TEXT_FLAG or Paint.ANTI_ALIAS_FLAG
-          } else {
-            Paint.ANTI_ALIAS_FLAG
-          },
-        )
-        views.setImageViewResource(
-          row.check,
-          if (completed) R.drawable.otter_widget_check_done else priorityCheckDrawable(priority),
-        )
-
-        if (id.isNotEmpty()) {
-          views.setOnClickPendingIntent(
-            row.row,
-            HomeWidgetLaunchIntent.getActivity(
-              context,
-              MainActivity::class.java,
-              Uri.parse("otter://widget?action=open&id=$id"),
-            ),
-          )
-          views.setOnClickPendingIntent(
-            row.check,
-            OtterWidgetActions.pendingIntent(
-              context,
-              "otter://widget?action=toggle&id=$id",
-              40 + i,
-            ),
-          )
-        }
+      val serviceIntent = Intent(context, OtterWidgetTaskService::class.java).apply {
+        putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+        data = Uri.parse("otter://widget/list/$widgetId")
       }
+      views.setRemoteAdapter(R.id.widget_task_list, serviceIntent)
+      views.setEmptyView(R.id.widget_task_list, R.id.widget_empty)
+      views.setPendingIntentTemplate(
+        R.id.widget_task_list,
+        OtterWidgetActions.listClickTemplate(context, widgetId),
+      )
 
       views.setTextViewText(
         R.id.widget_empty,
@@ -208,12 +150,72 @@ class OtterCalendarWidgetProvider : HomeWidgetProvider() {
           context.getString(R.string.otter_widget_logged_out)
         },
       )
-      views.setViewVisibility(
-        R.id.widget_empty,
-        if (visibleCount == 0) View.VISIBLE else View.GONE,
-      )
 
       appWidgetManager.updateAppWidget(widgetId, views)
+    }
+    appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_task_list)
+  }
+
+  private fun applyAppearance(views: RemoteViews, widgetData: SharedPreferences) {
+    val light = (widgetData.getString("widgetTheme", "dark") ?: "dark") == "light"
+    val font = widgetData.getString("widgetFontSize", "medium") ?: "medium"
+    val opacity = readOpacity(widgetData).coerceIn(30, 100)
+    val text = if (light) Color.parseColor("#1A1A1A") else Color.parseColor("#F3F4F6")
+    val muted = if (light) Color.parseColor("#8E8E93") else Color.parseColor("#9AA3AF")
+    val monthSp = when (font) {
+      "small" -> 13f
+      "large" -> 17f
+      else -> 15f
+    }
+    val daySp = when (font) {
+      "small" -> 11f
+      "large" -> 15f
+      else -> 13f
+    }
+    val labelSp = when (font) {
+      "small" -> 9f
+      "large" -> 11f
+      else -> 10f
+    }
+
+    views.setImageViewResource(
+      R.id.widget_bg,
+      if (light) R.drawable.otter_widget_background_light else R.drawable.otter_widget_background,
+    )
+    views.setInt(R.id.widget_bg, "setImageAlpha", (opacity * 255) / 100)
+    views.setInt(
+      R.id.widget_today_btn,
+      "setBackgroundResource",
+      if (light) R.drawable.otter_widget_today_badge_light else R.drawable.otter_widget_today_badge,
+    )
+    views.setTextColor(R.id.widget_today_btn, text)
+    views.setTextColor(R.id.widget_month, text)
+    views.setTextColor(R.id.widget_prev, muted)
+    views.setTextColor(R.id.widget_next, muted)
+    views.setTextColor(R.id.widget_add, muted)
+    views.setTextColor(R.id.widget_refresh, muted)
+    views.setTextColor(R.id.widget_settings, muted)
+    views.setTextColor(R.id.widget_empty, muted)
+    views.setTextViewTextSize(R.id.widget_month, android.util.TypedValue.COMPLEX_UNIT_SP, monthSp)
+    views.setTextViewTextSize(R.id.widget_today_btn, android.util.TypedValue.COMPLEX_UNIT_SP, if (font == "large") 13f else 12f)
+    val dayNums = listOf(
+      R.id.day_0_num, R.id.day_1_num, R.id.day_2_num, R.id.day_3_num,
+      R.id.day_4_num, R.id.day_5_num, R.id.day_6_num,
+    )
+    val dayLabels = listOf(
+      R.id.day_0_label, R.id.day_1_label, R.id.day_2_label, R.id.day_3_label,
+      R.id.day_4_label, R.id.day_5_label, R.id.day_6_label,
+    )
+    dayNums.forEach { views.setTextViewTextSize(it, android.util.TypedValue.COMPLEX_UNIT_SP, daySp) }
+    dayLabels.forEach { views.setTextViewTextSize(it, android.util.TypedValue.COMPLEX_UNIT_SP, labelSp) }
+  }
+
+  private fun readOpacity(widgetData: SharedPreferences): Int {
+    return when (val value = widgetData.all["widgetOpacity"]) {
+      is Int -> value
+      is Long -> value.toInt()
+      is String -> value.toIntOrNull() ?: 90
+      else -> 90
     }
   }
 
@@ -225,19 +227,4 @@ class OtterCalendarWidgetProvider : HomeWidgetProvider() {
       else -> false
     }
   }
-
-  private fun priorityCheckDrawable(priority: String): Int = when (priority) {
-    "high" -> R.drawable.otter_widget_check_high
-    "medium" -> R.drawable.otter_widget_check_medium
-    "low" -> R.drawable.otter_widget_check_low
-    else -> R.drawable.otter_widget_check_none
-  }
-
-  private data class TaskRowIds(
-    val row: Int,
-    val title: Int,
-    val label: Int,
-    val repeat: Int,
-    val check: Int,
-  )
 }

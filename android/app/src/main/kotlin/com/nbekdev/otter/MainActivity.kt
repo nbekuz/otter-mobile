@@ -11,15 +11,25 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val robokassaChannelName = "com.nbekdev.otter/robokassa"
+    private val widgetChannelName = "com.nbekdev.otter/widget"
     private var robokassaPendingResult: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        rememberWidgetLaunch(intent)
         intent?.let(::forwardRuStoreBillingIntent)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, widgetChannelName)
+            .setMethodCallHandler { call, result ->
+                if (call.method == "consumeLaunchUri") {
+                    result.success(consumeWidgetLaunchUri())
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, robokassaChannelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -118,8 +128,31 @@ class MainActivity : FlutterActivity() {
 
     override fun onNewIntent(intent: Intent) {
         setIntent(intent)
+        rememberWidgetLaunch(intent)
         forwardRuStoreBillingIntent(intent)
         super.onNewIntent(intent)
+    }
+
+    private fun rememberWidgetLaunch(intent: Intent?) {
+        val data = intent?.dataString ?: return
+        if (intent.action != "es.antonborri.home_widget.action.LAUNCH") return
+        if (!data.startsWith("otter://widget")) return
+        pendingWidgetUri = data
+    }
+
+    private fun consumeWidgetLaunchUri(): String? {
+        val pending = pendingWidgetUri
+        if (!pending.isNullOrEmpty()) {
+            pendingWidgetUri = null
+            setIntent(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN))
+            return pending
+        }
+        val current = intent ?: return null
+        if (current.action != "es.antonborri.home_widget.action.LAUNCH") return null
+        val data = current.dataString ?: return null
+        if (!data.startsWith("otter://widget")) return null
+        setIntent(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN))
+        return data
     }
 
     /**
@@ -162,5 +195,7 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val TAG = "OtterRuStore"
         private const val REQUEST_ROBOKASSA_PAY = 7101
+        @Volatile
+        private var pendingWidgetUri: String? = null
     }
 }

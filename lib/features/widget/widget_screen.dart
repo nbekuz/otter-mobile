@@ -8,7 +8,7 @@ import '../../shared/widgets/app_toast.dart';
 import 'calendar_home_widget_panel.dart';
 import 'home_widget_sync.dart';
 import 'widget_calendar_logic.dart';
-import 'widget_settings_sheet.dart';
+import 'widget_appearance.dart';
 import 'widget_tasks.dart';
 
 final widgetSelectedDateProvider =
@@ -24,14 +24,17 @@ class WidgetScreen extends ConsumerStatefulWidget {
 
 class _WidgetScreenState extends ConsumerState<WidgetScreen> {
   bool _refreshing = false;
+  WidgetAppearance _appearance = const WidgetAppearance();
 
   @override
   void initState() {
     super.initState();
     Future.microtask(() async {
       final key = await HomeWidgetSync.loadSelectedDateKey();
+      final appearance = await WidgetAppearanceStore.load();
       if (!mounted) return;
       ref.read(widgetSelectedDateProvider.notifier).state = parseDateKey(key);
+      setState(() => _appearance = appearance);
       await _refreshTasks(silent: true);
     });
   }
@@ -90,7 +93,11 @@ class _WidgetScreenState extends ConsumerState<WidgetScreen> {
     final selected = ref.watch(widgetSelectedDateProvider);
     final tasksState = ref.watch(tasksStateProvider);
     final all = flattenTasks(tasksState);
-    final snapshot = buildWidgetSnapshot(selected: selected, allTasks: all);
+    final snapshot = buildWidgetSnapshot(
+      selected: selected,
+      allTasks: all,
+      showCompleted: _appearance.showCompleted,
+    );
 
     ref.listen(tasksStateProvider, (_, next) {
       final sel = ref.read(widgetSelectedDateProvider);
@@ -111,6 +118,7 @@ class _WidgetScreenState extends ConsumerState<WidgetScreen> {
               padding: const EdgeInsets.all(12),
               child: CalendarHomeWidgetPanel(
                 snapshot: snapshot,
+                appearance: _appearance,
                 refreshing: _refreshing,
                 onToday: () async {
                   final now = DateTime.now();
@@ -154,9 +162,11 @@ class _WidgetScreenState extends ConsumerState<WidgetScreen> {
                   // ignore: discarded_futures
                   _refreshTasks();
                 },
-                onSettings: () {
-                  // ignore: discarded_futures
-                  showWidgetSettingsSheet(context, ref);
+                onSettings: () async {
+                  await context.push('/app/widget-settings');
+                  final appearance = await WidgetAppearanceStore.load();
+                  if (!mounted) return;
+                  setState(() => _appearance = appearance);
                 },
               ),
             ),

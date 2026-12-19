@@ -59,9 +59,11 @@ WidgetSnapshot buildWidgetSnapshot({
   required DateTime selected,
   required List<Task> allTasks,
   int maxTasks = 12,
+  bool showCompleted = true,
 }) {
   final key = formatDateKey(selected);
   final dayTasks = tasksForDate(allTasks, key)
+      .where((task) => showCompleted || !task.completed)
       .take(maxTasks)
       .map((t) => WidgetTaskItem.fromTask(t, selectedDate: key))
       .toList();
